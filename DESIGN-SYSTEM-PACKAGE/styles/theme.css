@@ -1,0 +1,335 @@
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --font-size: 16px;
+  
+  /* ============================================
+     ALABASTER COLOR SCALE (Neutral Palette)
+     ============================================ */
+  --alabaster-25: #FFFFFF;
+  --alabaster-50: #FCFCFC;
+  --alabaster-100: #F2F2F2;
+  --alabaster-200: #E5E5E5;
+  --alabaster-300: #D1D1D1;
+  --alabaster-400: #B5B5B5;
+  --alabaster-500: #9A9A9A;
+  --alabaster-600: #7F7F7F;
+  --alabaster-700: #5F5F5F;
+  --alabaster-800: #3F3F3F;
+  --alabaster-900: #1F1F1F;
+  
+  /* ============================================
+     BOLD KEN COLOR SCALE (Brand Palette)
+     ============================================ */
+  --bold-ken-25: #FFF7F7;
+  --bold-ken-50: #FEF2F2;
+  --bold-ken-100: #FDE3E4;
+  --bold-ken-200: #FDCBCD;
+  --bold-ken-300: #FAA7AA;
+  --bold-ken-400: #F57478;
+  --bold-ken-500: #EB484E;
+  --bold-ken-600: #D72B31;
+  --bold-ken-700: #B01F24;
+  --bold-ken-800: #961E22;
+  --bold-ken-900: #440B0D;
+  
+  /* ============================================
+     SEMANTIC COLOR TOKENS
+     ============================================ */
+  --background: #ffffff;
+  --foreground: oklch(0.145 0 0);
+  --card: #ffffff;
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: var(--bold-ken-700);
+  --primary-foreground: #ffffff;
+  --secondary: oklch(0.95 0.0058 264.53);
+  --secondary-foreground: #030213;
+  --muted: #ececf0;
+  --muted-foreground: #717182;
+  --accent: var(--bold-ken-25);
+  --accent-foreground: var(--bold-ken-700);
+  --destructive: var(--bold-ken-700);
+  --destructive-foreground: #ffffff;
+  --border: rgba(0, 0, 0, 0.1);
+  --input: transparent;
+  --input-background: #f3f3f5;
+  --switch-background: #cbced4;
+  --font-weight-medium: 500;
+  --font-weight-normal: 400;
+  --ring: var(--bold-ken-700);
+  --chart-1: var(--bold-ken-700);
+  --chart-2: var(--bold-ken-400);
+  --chart-3: var(--bold-ken-500);
+  --chart-4: var(--bold-ken-600);
+  --chart-5: var(--bold-ken-200);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: var(--bold-ken-700);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--bold-ken-25);
+  --sidebar-accent-foreground: var(--bold-ken-700);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: var(--bold-ken-700);
+  
+  /* ============================================
+     COMPONENT-SPECIFIC TOKENS
+     ============================================ */
+  /* Button CTA Gradients */
+  --gradient-brand-start: var(--bold-ken-700);
+  --gradient-brand-end: var(--bold-ken-600);
+  --gradient-brand-hover-start: var(--bold-ken-400);
+  --gradient-brand-hover-end: #A3302E;
+  
+  /* Form Component Tokens */
+  --form-border: #e5e7eb;
+  --form-border-hover: #9ca3af;
+  --form-border-focus: #d1d5db;
+  --form-background: #f9fafb;
+  --form-text: #111827;
+  --form-placeholder: #9ca3af;
+  
+  /* Switch Tokens */
+  --switch-unchecked: var(--alabaster-400);
+  --switch-checked: var(--alabaster-900);
+  --switch-thumb: #ffffff;
+  
+  /* Checkbox Tokens */
+  --checkbox-background: var(--form-background);
+  --checkbox-border: var(--form-border);
+  --checkbox-checked-bg: var(--alabaster-900);
+  --checkbox-checked-border: var(--alabaster-900);
+  --checkbox-focus-ring: var(--alabaster-700);
+  
+  /* Radio Tokens */
+  --radio-border: var(--alabaster-300);
+  --radio-border-hover: var(--alabaster-400);
+  --radio-background-hover: var(--alabaster-50);
+  --radio-indicator: var(--alabaster-900);
+  
+  /* Slider Tokens */
+  --slider-track: var(--alabaster-200);
+  --slider-range: var(--alabaster-800);
+  --slider-thumb-border: var(--alabaster-800);
+  --slider-thumb-ring: var(--alabaster-700);
+  
+  /* Toggle Tokens */
+  --toggle-active-bg: var(--alabaster-700);
+  --toggle-active-text: white;
+}
+
+.dark {
+  /* ============================================
+     DARK MODE SEMANTIC TOKENS
+     ============================================ */
+  --background: var(--alabaster-900);
+  --foreground: #FFFFFF;
+  --card: var(--alabaster-900);
+  --card-foreground: #FFFFFF;
+  --popover: var(--alabaster-900);
+  --popover-foreground: #FFFFFF;
+  --primary: var(--bold-ken-400);
+  --primary-foreground: var(--alabaster-900);
+  --secondary: var(--alabaster-800);
+  --secondary-foreground: #FFFFFF;
+  --muted: var(--alabaster-800);
+  --muted-foreground: var(--alabaster-500);
+  --accent: var(--bold-ken-900);
+  --accent-foreground: var(--bold-ken-400);
+  --destructive: var(--bold-ken-400);
+  --destructive-foreground: var(--alabaster-900);
+  --border: var(--alabaster-800);
+  --input: var(--alabaster-800);
+  --ring: var(--bold-ken-400);
+  --font-weight-medium: 500;
+  --font-weight-normal: 400;
+  --chart-1: var(--bold-ken-400);
+  --chart-2: var(--bold-ken-500);
+  --chart-3: var(--bold-ken-600);
+  --chart-4: var(--bold-ken-700);
+  --chart-5: var(--bold-ken-300);
+  --sidebar: var(--alabaster-900);
+  --sidebar-foreground: #FFFFFF;
+  --sidebar-primary: var(--bold-ken-400);
+  --sidebar-primary-foreground: var(--alabaster-900);
+  --sidebar-accent: var(--bold-ken-900);
+  --sidebar-accent-foreground: var(--bold-ken-400);
+  --sidebar-border: var(--alabaster-800);
+  --sidebar-ring: var(--bold-ken-400);
+  
+  /* ============================================
+     DARK MODE COMPONENT TOKENS
+     ============================================ */
+  /* Form Component Tokens */
+  --form-border: #374151;
+  --form-border-hover: #4b5563;
+  --form-border-focus: #4b5563;
+  --form-background: #1f2937;
+  --form-text: #f9fafb;
+  --form-placeholder: #6b7280;
+  
+  /* Switch Tokens */
+  --switch-unchecked: var(--alabaster-600);
+  --switch-checked: var(--alabaster-800);
+  
+  /* Checkbox Tokens */
+  --checkbox-background: #1f2937;
+  --checkbox-border: #374151;
+  --checkbox-checked-bg: var(--alabaster-600);
+  --checkbox-checked-border: var(--alabaster-600);
+  
+  /* Radio Tokens */
+  --radio-border: #4b5563;
+  --radio-border-hover: #6b7280;
+  --radio-background-hover: #1f2937;
+  --radio-indicator: var(--alabaster-500);
+  
+  /* Slider Tokens */
+  --slider-track: var(--alabaster-700);
+  --slider-range: var(--alabaster-400);
+  --slider-thumb-border: var(--alabaster-500);
+  --slider-thumb-ring: var(--alabaster-500);
+}
+
+@theme inline {
+  /* Alabaster Scale */
+  --color-alabaster-25: var(--alabaster-25);
+  --color-alabaster-50: var(--alabaster-50);
+  --color-alabaster-100: var(--alabaster-100);
+  --color-alabaster-200: var(--alabaster-200);
+  --color-alabaster-300: var(--alabaster-300);
+  --color-alabaster-400: var(--alabaster-400);
+  --color-alabaster-500: var(--alabaster-500);
+  --color-alabaster-600: var(--alabaster-600);
+  --color-alabaster-700: var(--alabaster-700);
+  --color-alabaster-800: var(--alabaster-800);
+  --color-alabaster-900: var(--alabaster-900);
+  
+  /* Bold Ken Scale */
+  --color-bold-ken-25: var(--bold-ken-25);
+  --color-bold-ken-50: var(--bold-ken-50);
+  --color-bold-ken-100: var(--bold-ken-100);
+  --color-bold-ken-200: var(--bold-ken-200);
+  --color-bold-ken-300: var(--bold-ken-300);
+  --color-bold-ken-400: var(--bold-ken-400);
+  --color-bold-ken-500: var(--bold-ken-500);
+  --color-bold-ken-600: var(--bold-ken-600);
+  --color-bold-ken-700: var(--bold-ken-700);
+  --color-bold-ken-800: var(--bold-ken-800);
+  --color-bold-ken-900: var(--bold-ken-900);
+  
+  /* Semantic Colors */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-input-background: var(--input-background);
+  --color-switch-background: var(--switch-background);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  
+  /* Component Tokens */
+  --color-form-border: var(--form-border);
+  --color-form-border-hover: var(--form-border-hover);
+  --color-form-border-focus: var(--form-border-focus);
+  --color-form-background: var(--form-background);
+  --color-form-text: var(--form-text);
+  --color-form-placeholder: var(--form-placeholder);
+  
+  /* Radius */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  
+  /* Sidebar */
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  /**
+  * Default typography styles for HTML elements (h1-h4, p, label, button, input).
+  * These are in @layer base, so Tailwind utility classes (like text-sm, text-lg) automatically override them.
+  */
+
+  html {
+    font-size: var(--font-size);
+  }
+
+  h1 {
+    font-size: var(--text-2xl);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+  }
+
+  h2 {
+    font-size: var(--text-xl);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+  }
+
+  h3 {
+    font-size: var(--text-lg);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+  }
+
+  h4 {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+  }
+
+  label {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+  }
+
+  button {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+  }
+
+  input {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-normal);
+    line-height: 1.5;
+  }
+}
