@@ -1,0 +1,929 @@
+import * as React from "react"
+import { useMemo, useRef, useState, useEffect } from "react"
+import {
+    Canvas,
+    useFrame,
+} from "https://esm.sh/@react-three/fiber@8.15.12?external=react,react-dom"
+import * as THREE from "https://esm.sh/three@0.160.0"
+import { addPropertyControls, ControlType } from "framer"
+
+const clamp01 = (v: number) => Math.max(0, Math.min(v, 1))
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+const smoothstep01 = (t: number) => t * t * (3 - 2 * t)
+
+function smoothstep(edge0: number, edge1: number, x: number) {
+    const t = clamp01((x - edge0) / Math.max(1e-6, edge1 - edge0))
+    return smoothstep01(t)
+}
+
+function hash01(i: number) {
+    const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453123
+    return s - Math.floor(s)
+}
+
+function hashSigned(i: number) {
+    return hash01(i) * 2 - 1
+}
+
+function noise01(i: number, time: number) {
+    const a = Math.sin(i * 0.17 + time * 0.9)
+    const b = Math.sin(i * 0.071 + time * 1.3 + 2.0)
+    return clamp01(0.5 + 0.25 * a + 0.25 * b)
+}
+
+function generateCrystalDiamond(count: number, radius: number) {
+    const points = new Float32Array(count * 3)
+    const topY = radius * 1.55
+    const bottomY = -radius * 1.55
+    const ringY = 0
+    const ringR = radius * 1.0
+    const facets = 6
+
+    for (let i = 0; i < count; i++) {
+        const mode = i % 3
+        const facet = i % facets
+        const a0 = (facet / facets) * Math.PI * 2
+        const a1 = ((facet + 1) / facets) * Math.PI * 2
+        const t1 = hash01(i * 11 + 1)
+        const t2 = hash01(i * 11 + 2)
+
+        let x = 0
+        let y = 0
+        let z = 0
+
+        const pA = {
+            x: Math.cos(a0) * ringR,
+            y: ringY,
+            z: Math.sin(a0) * ringR,
+        }
+        const pB = {
+            x: Math.cos(a1) * ringR,
+            y: ringY,
+            z: Math.sin(a1) * ringR,
+        }
+        const top = { x: 0, y: topY, z: 0 }
+        const bottom = { x: 0, y: bottomY, z: 0 }
+
+        if (mode === 0) {
+            x = lerp(top.x, lerp(pA.x, pB.x, t1), t2)
+            y = lerp(top.y, lerp(pA.y, pB.y, t1), t2)
+            z = lerp(top.z, lerp(pA.z, pB.z, t1), t2)
+        } else if (mode === 1) {
+            x = lerp(bottom.x, lerp(pA.x, pB.x, t1), t2)
+            y = lerp(bottom.y, lerp(pA.y, pB.y, t1), t2)
+            z = lerp(bottom.z, lerp(pA.z, pB.z, t1), t2)
+        } else {
+            const a = (facet / facets) * Math.PI * 2
+            const sideT = hash01(i * 17 + 3)
+            const yMix = hashSigned(i * 17 + 4) * radius * 1.35
+            const bulge = 0.85 + 0.2 * hash01(i * 17 + 5)
+            x = Math.cos(a) * ringR * bulge * (0.9 + 0.1 * sideT)
+            y = yMix
+            z = Math.sin(a) * ringR * bulge * (0.9 + 0.1 * sideT)
+        }
+
+        const jitter = radius * 0.03
+        points[i * 3] = x + hashSigned(i * 31 + 1) * jitter
+        points[i * 3 + 1] = y + hashSigned(i * 31 + 2) * jitter
+        points[i * 3 + 2] = z + hashSigned(i * 31 + 3) * jitter
+    }
+
+    return points
+}
+
+function generateStackedPlates(count: number, radius: number) {
+    const points = new Float32Array(count * 3)
+    const plateCount = 5
+    const widths = [1.6, 1.38, 1.18, 0.98, 0.78]
+    const depths = [1.0, 0.88, 0.76, 0.64, 0.54]
+    const yStep = radius * 0.42
+
+    for (let i = 0; i < count; i++) {
+        const p = i % plateCount
+        const w = radius * widths[p]
+        const d = radius * depths[p]
+        const y = (p - (plateCount - 1) / 2) * yStep
+
+        const u = hashSigned(i * 13 + 1)
+        const v = hashSigned(i * 13 + 2)
+        const edgeBias = hash01(i * 13 + 3)
+
+        let x = u * w
+        let z = v * d
+
+        if (edgeBias > 0.72) {
+            const side = i % 4
+            if (side === 0) x = -w
+            if (side === 1) x = w
+            if (side === 2) z = -d
+            if (side === 3) z = d
+        }
+
+        const taper = 1 - (Math.abs(y) / (radius * 1.2)) * 0.06
+        const xOffset = (p - 2) * radius * 0.08
+        const zOffset = (2 - p) * radius * 0.05
+        const jitter = radius * 0.025
+
+        points[i * 3] = x * taper + xOffset + hashSigned(i * 37 + 1) * jitter
+        points[i * 3 + 1] = y + hashSigned(i * 37 + 2) * jitter * 0.6
+        points[i * 3 + 2] =
+            z * taper + zOffset + hashSigned(i * 37 + 3) * jitter
+    }
+
+    return points
+}
+
+function sampleEllipse(
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    seed: number,
+    depth: number
+) {
+    const a = hash01(seed * 11 + 1) * Math.PI * 2
+    const r = Math.sqrt(hash01(seed * 11 + 2))
+    const x = cx + Math.cos(a) * rx * r
+    const y = cy + Math.sin(a) * ry * r
+    const z = hashSigned(seed * 11 + 3) * depth
+    return { x, y, z }
+}
+
+function sampleCapsule2D(
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+    thickness: number,
+    seed: number,
+    depth: number
+) {
+    const t = hash01(seed * 13 + 1)
+    const px = lerp(ax, bx, t)
+    const py = lerp(ay, by, t)
+
+    const dx = bx - ax
+    const dy = by - ay
+    const len = Math.max(1e-6, Math.sqrt(dx * dx + dy * dy))
+    const nx = -dy / len
+    const ny = dx / len
+
+    const rr = Math.sqrt(hash01(seed * 13 + 2)) * thickness
+    const aa = hash01(seed * 13 + 3) * Math.PI * 2
+    const offA = Math.cos(aa) * rr
+    const offB = Math.sin(aa) * rr * 0.35
+
+    const x = px + nx * offA + (dx / len) * offB
+    const y = py + ny * offA + (dy / len) * offB
+    const z = hashSigned(seed * 13 + 4) * depth
+    return { x, y, z }
+}
+
+function generateHandshakeShape(count: number, radius: number) {
+    const points = new Float32Array(count * 3)
+
+    const depth = radius * 0.08
+    const jitter = radius * 0.01
+
+    const leftPalm = { x: -radius * 0.42, y: radius * 0.08 }
+    const leftWristA = { x: -radius * 1.15, y: radius * 0.48 }
+    const leftWristB = { x: -radius * 0.68, y: radius * 0.2 }
+
+    const rightPalm = { x: radius * 0.42, y: -radius * 0.06 }
+    const rightWristA = { x: radius * 1.15, y: -radius * 0.42 }
+    const rightWristB = { x: radius * 0.68, y: -radius * 0.16 }
+
+    const grip = { x: 0, y: 0.01 * radius }
+
+    for (let i = 0; i < count; i++) {
+        const zone = hash01(i * 17 + 1)
+
+        let x = 0
+        let y = 0
+        let z = 0
+
+        if (zone < 0.18) {
+            const p = sampleEllipse(
+                leftPalm.x,
+                leftPalm.y,
+                radius * 0.24,
+                radius * 0.18,
+                i,
+                depth
+            )
+            x = p.x
+            y = p.y
+            z = p.z
+        } else if (zone < 0.36) {
+            const p = sampleEllipse(
+                rightPalm.x,
+                rightPalm.y,
+                radius * 0.24,
+                radius * 0.18,
+                i + 1000,
+                depth
+            )
+            x = p.x
+            y = p.y
+            z = p.z
+        } else if (zone < 0.52) {
+            const p = sampleCapsule2D(
+                leftWristA.x,
+                leftWristA.y,
+                leftWristB.x,
+                leftWristB.y,
+                radius * 0.085,
+                i + 2000,
+                depth
+            )
+            x = p.x
+            y = p.y
+            z = p.z
+        } else if (zone < 0.68) {
+            const p = sampleCapsule2D(
+                rightWristB.x,
+                rightWristB.y,
+                rightWristA.x,
+                rightWristA.y,
+                radius * 0.085,
+                i + 3000,
+                depth
+            )
+            x = p.x
+            y = p.y
+            z = p.z
+        } else if (zone < 0.84) {
+            const p = sampleEllipse(
+                grip.x,
+                grip.y,
+                radius * 0.26,
+                radius * 0.14,
+                i + 4000,
+                depth * 0.8
+            )
+            x = p.x
+            y = p.y
+            z = p.z
+        } else if (zone < 0.92) {
+            const finger = i % 4
+            const baseX = -radius * 0.08 + finger * radius * 0.08
+            const baseY = radius * 0.1 - finger * radius * 0.01
+            const tipX = baseX + radius * 0.22
+            const tipY = baseY + radius * 0.11
+            const p = sampleCapsule2D(
+                baseX,
+                baseY,
+                tipX,
+                tipY,
+                radius * 0.038,
+                i + 5000,
+                depth * 0.7
+            )
+            x = p.x
+            y = p.y
+            z = p.z
+        } else {
+            const finger = i % 4
+            const baseX = radius * 0.08 - finger * radius * 0.08
+            const baseY = -radius * 0.1 + finger * radius * 0.01
+            const tipX = baseX - radius * 0.22
+            const tipY = baseY - radius * 0.11
+            const p = sampleCapsule2D(
+                baseX,
+                baseY,
+                tipX,
+                tipY,
+                radius * 0.038,
+                i + 6000,
+                depth * 0.7
+            )
+            x = p.x
+            y = p.y
+            z = p.z
+        }
+
+        points[i * 3] = x + hashSigned(i * 29 + 1) * jitter
+        points[i * 3 + 1] = y + hashSigned(i * 29 + 2) * jitter
+        points[i * 3 + 2] = z + hashSigned(i * 29 + 3) * jitter
+    }
+
+    return points
+}
+
+function generatePeopleCluster(count: number, radius: number) {
+    const points = new Float32Array(count * 3)
+    const centers = [
+        { x: -radius * 0.8, y: -radius * 0.05, s: 0.92 },
+        { x: 0, y: radius * 0.12, s: 1.08 },
+        { x: radius * 0.8, y: -radius * 0.05, s: 0.92 },
+    ]
+
+    for (let i = 0; i < count; i++) {
+        const c = centers[i % 3]
+        const local = Math.floor(i / 3)
+        const bodyChance = hash01(local * 23 + 2)
+
+        let x = 0
+        let y = 0
+        let z = 0
+
+        if (hash01(local * 23 + 1) > 0.7) {
+            const a = hash01(local * 23 + 3) * Math.PI * 2
+            const r = radius * 0.22 * c.s * Math.sqrt(hash01(local * 23 + 4))
+            x = c.x + Math.cos(a) * r
+            y = c.y + radius * 0.78 * c.s + Math.sin(a) * r
+            z = hashSigned(local * 23 + 5) * radius * 0.12
+        } else {
+            const shoulderW = radius * 0.42 * c.s
+            const torsoH = radius * 1.0 * c.s
+            const yy = hash01(local * 23 + 6)
+            const xx = hashSigned(local * 23 + 7)
+            y = c.y + radius * 0.45 * c.s - yy * torsoH
+            const upperBias = 1 - yy * 0.75
+            x = c.x + xx * shoulderW * upperBias
+            z =
+                hashSigned(local * 23 + 8) *
+                radius *
+                0.16 *
+                (0.8 + 0.2 * bodyChance)
+
+            if (hash01(local * 23 + 9) > 0.82) {
+                x += Math.sign(xx || 1) * radius * 0.12 * c.s
+                y += radius * 0.08 * c.s
+            }
+        }
+
+        const jitter = radius * 0.02
+        points[i * 3] = x + hashSigned(i * 53 + 1) * jitter
+        points[i * 3 + 1] = y + hashSigned(i * 53 + 2) * jitter
+        points[i * 3 + 2] = z + hashSigned(i * 53 + 3) * jitter
+    }
+
+    return points
+}
+
+function Particles(props: any) {
+    const {
+        progress,
+        cut1,
+        cut2,
+        cut3,
+        cut4,
+        particles,
+        radius,
+        dotSize,
+        sizeMatch,
+        opacity,
+        globeA,
+        globeB,
+        patternA,
+        patternB,
+        lumBase,
+        lumRange,
+        assembleDelay,
+        assembleTime,
+        assembleSpread,
+        structureScale,
+        structureX,
+        structureY,
+        structureXResponsive,
+    } = props
+
+    const TRANSITION_PORTION = 0.22
+    const POS_SMOOTH_SPEED = 14
+
+    const groupRef = useRef<THREE.Group>(null)
+    const pointsRef = useRef<THREE.Points>(null)
+    const materialRef = useRef<THREE.PointsMaterial>(null)
+
+    const lumRand = useMemo(() => {
+        const arr = new Float32Array(particles)
+        for (let i = 0; i < particles; i++) arr[i] = hash01(i + 1234)
+        return arr
+    }, [particles])
+
+    const positions = useMemo(() => {
+        const arr = new Float32Array(particles * 3)
+        for (let i = 0; i < particles; i++) {
+            arr[i * 3] = (hash01(i * 3 + 1) - 0.5) * 2
+            arr[i * 3 + 1] = (hash01(i * 3 + 2) - 0.5) * 2
+            arr[i * 3 + 2] = (hash01(i * 3 + 3) - 0.5) * 2
+        }
+        return arr
+    }, [particles])
+
+    const colors = useMemo(() => new Float32Array(particles * 3), [particles])
+
+    const shape1 = useMemo(
+        () => generateCrystalDiamond(particles, radius),
+        [particles, radius]
+    )
+
+    const shape2 = useMemo(
+        () => generateStackedPlates(particles, radius),
+        [particles, radius]
+    )
+
+    const shape3 = useMemo(
+        () => generateHandshakeShape(particles, radius),
+        [particles, radius]
+    )
+
+    const shape4 = useMemo(
+        () => generatePeopleCluster(particles, radius),
+        [particles, radius]
+    )
+
+    useFrame((state, delta) => {
+        const pts = pointsRef.current
+        const grp = groupRef.current
+        const mat = materialRef.current
+        if (!pts || !grp || !mat) return
+
+        const p = clamp01(progress)
+        const seg1 = cut1 > 1e-6 ? clamp01(p / cut1) : 0
+        const seg2 = cut2 > cut1 ? clamp01((p - cut1) / (cut2 - cut1)) : 0
+        const seg3 = cut3 > cut2 ? clamp01((p - cut2) / (cut3 - cut2)) : 0
+        const seg4 = cut4 > cut3 ? clamp01((p - cut3) / (cut4 - cut3)) : 0
+
+        const assembleT = smoothstep(
+            assembleDelay,
+            assembleDelay + assembleTime,
+            seg1
+        )
+        const shape2T = smoothstep(0, TRANSITION_PORTION, seg2)
+        const shape3T = smoothstep(0, TRANSITION_PORTION, seg3)
+        const shape4T = smoothstep(0, TRANSITION_PORTION, seg4)
+
+        const time = state.clock.getElapsedTime()
+
+        const baseScale = Number.isFinite(structureScale) ? structureScale : 1
+        grp.scale.setScalar(baseScale)
+
+        const w = state.size?.width ?? 1200
+        const responsiveMul = lerp(1, w / 1200, clamp01(structureXResponsive))
+        const targetX = (structureX ?? 0) * responsiveMul
+        const targetY = structureY ?? 0
+
+        grp.position.x += (targetX - grp.position.x) * 0.12
+        grp.position.y += (targetY - grp.position.y) * 0.12
+
+        pts.rotation.x = 0
+        pts.rotation.y = 0
+        pts.rotation.z = 0
+
+        grp.rotation.x = 0
+        grp.rotation.y = 0
+        grp.rotation.z = 0
+
+        mat.size = dotSize * ((w / Math.max(1, sizeMatch)) * 0.05)
+        mat.opacity = opacity
+
+        const c1A = new THREE.Color(globeA)
+        const c1B = new THREE.Color(globeB)
+        const c2A = new THREE.Color(patternA)
+        const c2B = new THREE.Color(patternB)
+        const c3A = new THREE.Color(globeA).lerp(
+            new THREE.Color(patternA),
+            0.45
+        )
+        const c3B = new THREE.Color(globeB).lerp(
+            new THREE.Color(patternB),
+            0.45
+        )
+        const c4A = new THREE.Color(patternA).lerp(new THREE.Color(globeA), 0.2)
+        const c4B = new THREE.Color(patternB).lerp(new THREE.Color(globeB), 0.2)
+
+        const spread = assembleSpread * radius
+        const geom = pts.geometry as THREE.BufferGeometry
+        const positionAttr = geom.attributes.position as THREE.BufferAttribute
+        const colorAttr = geom.attributes.color as THREE.BufferAttribute
+        const a = 1 - Math.exp(-delta * POS_SMOOTH_SPEED)
+
+        for (let i = 0; i < particles * 3; i += 3) {
+            const idx = (i / 3) | 0
+
+            const sx = (hash01(idx * 3 + 1) - 0.5) * 2 * spread
+            const sy = (hash01(idx * 3 + 2) - 0.5) * 2 * spread
+            const sz = (hash01(idx * 3 + 3) - 0.5) * 2 * spread
+
+            const s1x = shape1[i]
+            const s1y = shape1[i + 1]
+            const s1z = shape1[i + 2]
+
+            const s2x = shape2[i]
+            const s2y = shape2[i + 1]
+            const s2z = shape2[i + 2]
+
+            const s3x = shape3[i]
+            const s3y = shape3[i + 1]
+            const s3z = shape3[i + 2]
+
+            const s4x = shape4[i]
+            const s4y = shape4[i + 1]
+            const s4z = shape4[i + 2]
+
+            const stage1x = lerp(sx, s1x, assembleT)
+            const stage1y = lerp(sy, s1y, assembleT)
+            const stage1z = lerp(sz, s1z, assembleT)
+
+            const stage2x = lerp(stage1x, s2x, shape2T)
+            const stage2y = lerp(stage1y, s2y, shape2T)
+            const stage2z = lerp(stage1z, s2z, shape2T)
+
+            const stage3x = lerp(stage2x, s3x, shape3T)
+            const stage3y = lerp(stage2y, s3y, shape3T)
+            const stage3z = lerp(stage2z, s3z, shape3T)
+
+            let tx = lerp(stage3x, s4x, shape4T)
+            let ty = lerp(stage3y, s4y, shape4T)
+            let tz = lerp(stage3z, s4z, shape4T)
+
+            const subtle =
+                0.004 * radius * (0.2 + 0.3 * shape3T + 0.2 * shape4T)
+            tx += (noise01(idx + 10, time * 0.8) - 0.5) * subtle
+            ty += (noise01(idx + 20, time * 0.9) - 0.5) * subtle * 0.7
+            tz += (noise01(idx + 30, time * 1.0) - 0.5) * subtle
+
+            positions[i] += (tx - positions[i]) * a
+            positions[i + 1] += (ty - positions[i + 1]) * a
+            positions[i + 2] += (tz - positions[i + 2]) * a
+
+            const pick = hash01(idx + 999) > 0.5 ? 1 : 0
+            let fromCol = pick ? c1B : c1A
+            let toCol = pick ? c2B : c2A
+            let mixT = 0
+
+            if (p <= cut1) {
+                fromCol = pick ? c1B : c1A
+                toCol = pick ? c1B : c1A
+                mixT = 0
+            } else if (p <= cut2) {
+                fromCol = pick ? c1B : c1A
+                toCol = pick ? c2B : c2A
+                mixT = shape2T
+            } else if (p <= cut3) {
+                fromCol = pick ? c2B : c2A
+                toCol = pick ? c3B : c3A
+                mixT = shape3T
+            } else {
+                fromCol = pick ? c3B : c3A
+                toCol = pick ? c4B : c4A
+                mixT = shape4T
+            }
+
+            const r = lerp(fromCol.r, toCol.r, mixT)
+            const g = lerp(fromCol.g, toCol.g, mixT)
+            const b = lerp(fromCol.b, toCol.b, mixT)
+
+            const lum = lumBase + lumRange * lumRand[idx]
+            colors[i] = clamp01(r * lum)
+            colors[i + 1] = clamp01(g * lum)
+            colors[i + 2] = clamp01(b * lum)
+        }
+
+        positionAttr.needsUpdate = true
+        colorAttr.needsUpdate = true
+    })
+
+    return (
+        <group ref={groupRef} position={[0, 0, 0]}>
+            <points ref={pointsRef}>
+                <bufferGeometry>
+                    <bufferAttribute
+                        attach="attributes-position"
+                        count={particles}
+                        array={positions}
+                        itemSize={3}
+                        usage={THREE.DynamicDrawUsage}
+                    />
+                    <bufferAttribute
+                        attach="attributes-color"
+                        count={particles}
+                        array={colors}
+                        itemSize={3}
+                        usage={THREE.DynamicDrawUsage}
+                    />
+                </bufferGeometry>
+                <pointsMaterial
+                    ref={materialRef}
+                    size={0.05}
+                    sizeAttenuation={true}
+                    vertexColors={true}
+                    transparent
+                    opacity={opacity}
+                    blending={THREE.AdditiveBlending}
+                    depthWrite={false}
+                />
+            </points>
+        </group>
+    )
+}
+
+export default function ParticleBackground(props: any) {
+    const wrapRef = useRef<HTMLDivElement>(null)
+    const [mounted, setMounted] = useState(false)
+    const [scrollY, setScrollY] = useState(0)
+    const [startPx, setStartPx] = useState<number | null>(null)
+
+    useEffect(() => setMounted(true), [])
+
+    useEffect(() => {
+        if (!mounted) return
+        const measure = () => {
+            const el = wrapRef.current
+            if (!el) return
+            const rect = el.getBoundingClientRect()
+            const y = (window.scrollY || window.pageYOffset || 0) + rect.top
+            setStartPx(y)
+        }
+        measure()
+        window.addEventListener("resize", measure)
+        return () => window.removeEventListener("resize", measure)
+    }, [mounted])
+
+    useEffect(() => {
+        if (!mounted) return
+        const onScroll = () =>
+            setScrollY(window.scrollY || window.pageYOffset || 0)
+        onScroll()
+        window.addEventListener("scroll", onScroll, { passive: true })
+        return () => window.removeEventListener("scroll", onScroll)
+    }, [mounted])
+
+    const L1 = Math.max(1, props.assembleSolution1PageLength)
+    const L2 = Math.max(1, props.assembleSolution2PageLength)
+    const L3 = Math.max(1, props.assembleSolution3PageLength)
+    const L4 = Math.max(1, props.assembleSolution4PageLength)
+    const total = L1 + L2 + L3 + L4
+
+    const sPx = startPx ?? 0
+    const p = clamp01((scrollY - sPx) / total)
+    const cut1 = L1 / total
+    const cut2 = (L1 + L2) / total
+    const cut3 = (L1 + L2 + L3) / total
+    const cut4 = 1
+
+    return (
+        <div
+            ref={wrapRef}
+            style={{
+                width: "100%",
+                height: "100%",
+                minHeight: "400px",
+                background: props.background,
+                overflow: "hidden",
+                position: "relative",
+            }}
+        >
+            {mounted && (
+                <Canvas
+                    camera={{ position: [0, 0, 25], fov: 50 }}
+                    style={{
+                        position: "absolute",
+                        inset: 0,
+                        width: "100%",
+                        height: "100%",
+                        pointerEvents: "none",
+                    }}
+                    gl={{ antialias: true, alpha: true }}
+                    dpr={[1, 2]}
+                >
+                    <ambientLight intensity={0.6} />
+                    <Particles
+                        progress={p}
+                        cut1={cut1}
+                        cut2={cut2}
+                        cut3={cut3}
+                        cut4={cut4}
+                        {...props}
+                    />
+                </Canvas>
+            )}
+        </div>
+    )
+}
+
+addPropertyControls(ParticleBackground, {
+    assembleSolution1PageLength: {
+        type: ControlType.Number,
+        title: "Assemble Solution 1 - Page Length",
+        min: 100,
+        max: 200000,
+        step: 10,
+        defaultValue: 1200,
+    },
+    assembleSolution2PageLength: {
+        type: ControlType.Number,
+        title: "Assemble Solution 2 - Page Length",
+        min: 100,
+        max: 200000,
+        step: 10,
+        defaultValue: 1200,
+    },
+    assembleSolution3PageLength: {
+        type: ControlType.Number,
+        title: "Assemble Solution 3 - Page Length",
+        min: 100,
+        max: 200000,
+        step: 10,
+        defaultValue: 1200,
+    },
+    assembleSolution4PageLength: {
+        type: ControlType.Number,
+        title: "Assemble Solution 4 - Page Length",
+        min: 100,
+        max: 200000,
+        step: 10,
+        defaultValue: 1200,
+    },
+    particles: {
+        type: ControlType.Number,
+        title: "Particles",
+        min: 1000,
+        max: 30000,
+        step: 500,
+        defaultValue: 14000,
+    },
+    globeA: {
+        type: ControlType.Color,
+        title: "Color A",
+        defaultValue: "#ED581C",
+    },
+    globeB: {
+        type: ControlType.Color,
+        title: "Color B",
+        defaultValue: "#FFE8DB",
+    },
+    patternA: {
+        type: ControlType.Color,
+        title: "Accent A",
+        defaultValue: "#ED581C",
+    },
+    patternB: {
+        type: ControlType.Color,
+        title: "Accent B",
+        defaultValue: "#FFE8DB",
+    },
+    background: {
+        type: ControlType.Color,
+        title: "Background",
+        defaultValue: "#000000",
+    },
+    radius: {
+        type: ControlType.Number,
+        title: "Radius",
+        min: 0.5,
+        max: 12,
+        step: 0.1,
+        defaultValue: 2.2,
+    },
+    dotSize: {
+        type: ControlType.Number,
+        title: "Dot Size",
+        min: 0.01,
+        max: 0.25,
+        step: 0.005,
+        defaultValue: 0.048,
+    },
+    sizeMatch: {
+        type: ControlType.Number,
+        title: "Size Match",
+        min: 10,
+        max: 200,
+        step: 1,
+        defaultValue: 40,
+    },
+    opacity: {
+        type: ControlType.Number,
+        title: "Opacity",
+        min: 0,
+        max: 1,
+        step: 0.01,
+        defaultValue: 0.5,
+    },
+    lumBase: {
+        type: ControlType.Number,
+        title: "Lum Base",
+        min: 0,
+        max: 2,
+        step: 0.01,
+        defaultValue: 0.9,
+    },
+    lumRange: {
+        type: ControlType.Number,
+        title: "Lum Range",
+        min: 0,
+        max: 2,
+        step: 0.01,
+        defaultValue: 0.5,
+    },
+    scrollRotate: {
+        type: ControlType.Number,
+        title: "Scroll Rotate",
+        min: 0,
+        max: 0.6,
+        step: 0.01,
+        defaultValue: 0,
+    },
+    idleRotate: {
+        type: ControlType.Number,
+        title: "Idle Rotate",
+        min: 0,
+        max: 0.6,
+        step: 0.01,
+        defaultValue: 0,
+    },
+    tilt: {
+        type: ControlType.Number,
+        title: "Tilt",
+        min: 0,
+        max: 0.5,
+        step: 0.01,
+        defaultValue: 0,
+    },
+    assembleDelay: {
+        type: ControlType.Number,
+        title: "Assemble Delay",
+        min: 0,
+        max: 1,
+        step: 0.001,
+        defaultValue: 0.02,
+    },
+    assembleTime: {
+        type: ControlType.Number,
+        title: "Assemble Time",
+        min: 0.001,
+        max: 1,
+        step: 0.001,
+        defaultValue: 0.12,
+    },
+    assembleSpread: {
+        type: ControlType.Number,
+        title: "Assemble Spread",
+        min: 0,
+        max: 20,
+        step: 0.1,
+        defaultValue: 6,
+    },
+    structureScale: {
+        type: ControlType.Number,
+        title: "Structure Scale",
+        min: 0.2,
+        max: 10,
+        step: 0.1,
+        defaultValue: 1.25,
+    },
+    structureX: {
+        type: ControlType.Number,
+        title: "Structure X",
+        min: -30,
+        max: 30,
+        step: 0.1,
+        defaultValue: 7.5,
+    },
+    structureY: {
+        type: ControlType.Number,
+        title: "Structure Y",
+        min: -20,
+        max: 20,
+        step: 0.1,
+        defaultValue: 0,
+    },
+    structureXResponsive: {
+        type: ControlType.Number,
+        title: "X Responsive",
+        min: 0,
+        max: 1,
+        step: 0.05,
+        defaultValue: 1,
+    },
+})
+;(ParticleBackground as any).defaultProps = {
+    assembleSolution1PageLength: 1200,
+    assembleSolution2PageLength: 1200,
+    assembleSolution3PageLength: 1200,
+    assembleSolution4PageLength: 1200,
+    particles: 14000,
+    globeA: "#ED581C",
+    globeB: "#FFE8DB",
+    patternA: "#ED581C",
+    patternB: "#FFE8DB",
+    background: "#000000",
+    radius: 2.2,
+    dotSize: 0.048,
+    sizeMatch: 40,
+    opacity: 0.5,
+    lumBase: 0.9,
+    lumRange: 0.5,
+    scrollRotate: 0,
+    idleRotate: 0,
+    tilt: 0,
+    assembleDelay: 0.02,
+    assembleTime: 0.12,
+    assembleSpread: 6,
+    structureScale: 1.25,
+    structureX: 7.5,
+    structureY: 0,
+    structureXResponsive: 1,
+}
